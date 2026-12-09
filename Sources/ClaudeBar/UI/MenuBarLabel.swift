@@ -1,4 +1,4 @@
-import SwiftUI
+import AppKit
 
 enum MenuBarLabelStyle: String, CaseIterable, Identifiable {
     case full      // gauge icon + percentage
@@ -16,42 +16,41 @@ enum MenuBarLabelStyle: String, CaseIterable, Identifiable {
     }
 }
 
-/// The menu bar item itself. Menu bar extras render as template images, so
+/// The menu bar item itself. Menu bar items render as template images, so
 /// state is encoded in symbol + text rather than color. Compact styles save
 /// menu bar width but expand back to symbol + text whenever something needs
 /// attention (a waiting session, or usage ≥ 90%).
-struct MenuBarLabel: View {
+@MainActor
+struct MenuBarLabel {
     let appState: AppState
-    @AppStorage("menuBarLabelStyle") private var styleRaw = MenuBarLabelStyle.full.rawValue
+    let style: MenuBarLabelStyle
 
-    var body: some View {
-        let style = MenuBarLabelStyle(rawValue: styleRaw) ?? .full
-
-        // Note: SwiftUI's Label renders icon-only inside a MenuBarExtra
-        // label, so icon + text must be composed manually.
-        switch appState.menuBarAttention || style == .full ? MenuBarLabelStyle.full : style {
+    func apply(to button: NSStatusBarButton) {
+        switch appState.menuBarAttention ? .full : style {
         case .full:
-            HStack(spacing: 3) {
-                icon
-                Text(text)
-            }
+            button.image = icon
+            button.title = text
+            button.imagePosition = .imageLeading
         case .percent:
-            Text(text)
+            button.image = nil
+            button.title = text
+            button.imagePosition = .noImage
         case .icon:
-            icon
+            button.image = icon
+            button.title = ""
+            button.imagePosition = .imageOnly
         }
     }
 
     /// Attention states fall back to SF Symbols; the resting state shows the
-    /// ClaudeBar brand mark (rendered as a template image so it tints with the
-    /// menu bar).
-    @ViewBuilder private var icon: some View {
+    /// ClaudeBar brand mark (a template image so it tints with the menu bar).
+    private var icon: NSImage? {
         if let attentionSymbol {
-            Image(systemName: attentionSymbol)
-        } else {
-            Image(nsImage: BrandMark.menuBarImage())
-                .renderingMode(.template)
+            return NSImage(systemSymbolName: attentionSymbol, accessibilityDescription: nil)
         }
+        let mark = BrandMark.menuBarImage()
+        mark.isTemplate = true
+        return mark
     }
 
     private var attentionSymbol: String? {

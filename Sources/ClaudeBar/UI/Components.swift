@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 /// Threshold tint shared by every usage bar/figure: accent (blue) when healthy,
@@ -56,59 +55,3 @@ struct SectionHeader<Trailing: View>: View {
     }
 }
 
-/// The blurred material native menus use. `MenuBarExtra(.window)` otherwise
-/// paints its own lighter, popover-style gray.
-struct MenuMaterialBackground: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = .menu
-        view.blendingMode = .behindWindow
-        view.state = .active
-        return view
-    }
-
-    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
-}
-
-/// `MenuBarExtra(.window)` grows its window with the content but doesn't
-/// always shrink it again, so the content ends up centered with empty bands
-/// above and below. This shrinks the window back to the content's height,
-/// keeping its top edge under the menu bar. Growing is left to SwiftUI.
-struct ShrinkWindowToContent: NSViewRepresentable {
-    func makeNSView(context: Context) -> FitterView { FitterView() }
-    func updateNSView(_ nsView: FitterView, context: Context) {}
-
-    final class FitterView: NSView {
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            NotificationCenter.default.removeObserver(self)
-            guard let window else { return }
-            for name in [NSWindow.didResizeNotification, NSWindow.didBecomeKeyNotification] {
-                NotificationCenter.default.addObserver(self, selector: #selector(scheduleFit), name: name, object: window)
-            }
-            scheduleFit()
-        }
-
-        override func setFrameSize(_ newSize: NSSize) {
-            super.setFrameSize(newSize)
-            scheduleFit()
-        }
-
-        // Deferred so the window isn't resized in the middle of a layout pass.
-        @objc private func scheduleFit() {
-            DispatchQueue.main.async { [weak self] in self?.fit() }
-        }
-
-        private func fit() {
-            guard let window, let contentView = window.contentView else { return }
-            // Never below the content itself, in case fittingSize can't measure it.
-            let fitting = max(contentView.fittingSize.height, bounds.height)
-            let extra = contentView.bounds.height - fitting
-            guard extra > 0.5 else { return }
-            var frame = window.frame
-            frame.origin.y += extra
-            frame.size.height -= extra
-            window.setFrame(frame, display: true)
-        }
-    }
-}
