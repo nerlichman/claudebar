@@ -76,6 +76,7 @@ struct DropdownView: View {
         .padding(16)
         .frame(width: 380)
         .background(ShrinkWindowToContent())
+        .background(MenuMaterialBackground().ignoresSafeArea())
     }
 
     /// Orange status line above the bottom bar — only when something is off.

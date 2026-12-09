@@ -56,6 +56,20 @@ struct SectionHeader<Trailing: View>: View {
     }
 }
 
+/// The blurred material native menus use. `MenuBarExtra(.window)` otherwise
+/// paints its own lighter, popover-style gray.
+struct MenuMaterialBackground: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .menu
+        view.blendingMode = .behindWindow
+        view.state = .active
+        return view
+    }
+
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
+}
+
 /// `MenuBarExtra(.window)` grows its window with the content but doesn't
 /// always shrink it again, so the content ends up centered with empty bands
 /// above and below. This shrinks the window back to the content's height,
