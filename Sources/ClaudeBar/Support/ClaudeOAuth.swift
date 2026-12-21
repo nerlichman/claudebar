@@ -18,7 +18,7 @@ enum ClaudeOAuth {
     // Manual copy/paste flow: the callback page renders the code for the user.
     // Migrated to platform.claude.com alongside the token endpoint.
     private static let redirectURI = "https://platform.claude.com/oauth/code/callback"
-    private static let scopes = "org:create_api_key user:profile user:inference"
+    private static let scopes = "org:create_api_key user:profile user:inference user:sessions:claude_code"
 
     /// One in-flight login attempt. `verifier` and `state` must survive from
     /// building the URL until the code comes back — over the loopback listener if

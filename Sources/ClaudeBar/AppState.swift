@@ -19,6 +19,13 @@ final class AppState {
     /// Rolling last-7-days token/cost estimate from local transcripts. Same
     /// source and pricing as `dayStats`, wider window — see refreshWeekStats().
     var weekStats: DayStats = .empty
+    /// Spend this Mac has no transcripts for (Remote Control on other machines,
+    /// project threads in the cloud), machine or project → USD, as reported by
+    /// the session API. See refreshRemoteCosts().
+    var remoteTodayCosts: [String: Double] = [:]
+    var remoteWeekCosts: [String: Double] = [:]
+    /// The login predates the scope the session API needs.
+    var remoteCostsNeedReconnect = false
     /// Today's token/cost totals per sessionId — same date filter as
     /// dayStats, so visible rows sum (roughly) to the Today section.
     var sessionStats: [String: DayStats] = [:]
@@ -58,6 +65,9 @@ final class AppState {
     @ObservationIgnored private let notifier = NotificationManager()
     @ObservationIgnored private let tailParser = TranscriptTailParser()
     @ObservationIgnored private let weekStatsCache = TranscriptStatsCache()
+    @ObservationIgnored private let remoteFetcher = RemoteSessionsFetcher()
+    @ObservationIgnored private var remoteLedger = RemoteCostLedger.load()
+    @ObservationIgnored private var remoteTask: Task<Void, Never>?
     @ObservationIgnored private let endedTitleResolver = SessionTitleResolver()
     @ObservationIgnored private let lineage = TranscriptLineageIndex()
     @ObservationIgnored private var trackedTranscripts: Set<URL> = []
@@ -99,6 +109,7 @@ final class AppState {
         // unless that opt-in is on.
         startOAuthLoop()
         startPricingLoop()
+        startRemoteCostLoop()
 
         fastTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refreshAll() }
@@ -131,6 +142,39 @@ final class AppState {
                 }
                 try? await Task.sleep(for: .seconds(3600))
             }
+        }
+    }
+
+    /// Remote session totals move slowly and the endpoint is private, so poll
+    /// it gently.
+    private func startRemoteCostLoop() {
+        guard remoteTask == nil else { return }
+        remoteTask = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.refreshRemoteCosts()
+                try? await Task.sleep(for: .seconds(600))
+            }
+        }
+    }
+
+    private func refreshRemoteCosts() async {
+        guard let token = await resolveUsageToken() else { return }
+        switch await remoteFetcher.fetch(token: token) {
+        case .success(let snapshot):
+            remoteCostsNeedReconnect = false
+            let now = Date()
+            remoteLedger.record(snapshot, now: now, weekStart: weekStart(now))
+            remoteLedger.save()
+            updateRemoteTotals(now)
+            let today = remoteTodayCosts.values.reduce(0, +)
+            let week = remoteWeekCosts.values.reduce(0, +)
+            Log.info("remote: sessions=\(snapshot.count)"
+                + String(format: " today_cost=$%.2f week_cost=$%.2f", today, week))
+        case .failure(.missingScope):
+            if !remoteCostsNeedReconnect { Log.info("remote: login lacks the sessions scope") }
+            remoteCostsNeedReconnect = true
+        case .failure(let error):
+            Log.error("remote: \(error)")
         }
     }
 
@@ -208,6 +252,9 @@ final class AppState {
             consecutiveKeychainAuthFailures = 0
             Log.info("oauth login: success (\(source))")
             resumeUsagePollingNow()
+            remoteTask?.cancel()
+            remoteTask = nil
+            startRemoteCostLoop()
         case .failure(let error):
             // A throttled/down endpoint shows up as a 429, not a bad code.
             if ClaudeCredentials.isTokenEndpointCoolingDown() {
@@ -560,11 +607,21 @@ final class AppState {
         guard force || now.timeIntervalSince(lastWeekScan) > 180 else { return }
         lastWeekScan = now
 
-        // Start of the current week, honoring the locale's first weekday
-        // (Mon/Sun) from System Settings; falls back to start of today.
-        let cutoff = Calendar.current.dateInterval(of: .weekOfYear, for: now)?.start ?? dayStart
+        let cutoff = weekStart(now)
         weekStats = weekStatsCache.totals(since: cutoff, files: transcriptsModified(since: cutoff))
+        updateRemoteTotals(now)
         logWeekStats()
+    }
+
+    private func updateRemoteTotals(_ now: Date) {
+        remoteTodayCosts = remoteLedger.totals(since: Calendar.current.startOfDay(for: now))
+        remoteWeekCosts = remoteLedger.totals(since: weekStart(now))
+    }
+
+    /// Start of the current week, honoring the locale's first weekday
+    /// (Mon/Sun) from System Settings; falls back to start of today.
+    private func weekStart(_ now: Date) -> Date {
+        Calendar.current.dateInterval(of: .weekOfYear, for: now)?.start ?? dayStart
     }
 
     @ObservationIgnored private var lastWeekStatsLog = ""

@@ -26,12 +26,15 @@ struct DropdownView: View {
 
             Divider()
 
-            TodayStatsView(stats: appState.dayStats)
+            SpendTableView(
+                today: appState.dayStats, week: appState.weekStats,
+                remoteToday: appState.remoteTodayCosts, remoteWeek: appState.remoteWeekCosts
+            )
 
-            // Same local-log estimate, wider window. Only shown once it adds
-            // something beyond Today's figure.
-            if appState.weekStats.messageCount > appState.dayStats.messageCount {
-                TodayStatsView(title: "This week", stats: appState.weekStats)
+            if appState.remoteCostsNeedReconnect {
+                Text("Reconnect in Settings to include Remote Control and cloud sessions")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
 
             if let status = statusCaption {
@@ -149,6 +152,9 @@ struct DropdownView: View {
                 settingsRow("Cancel sign-in") { appState.cancelSignIn() }
             } else if appState.usageTokenState == .active {
                 settingsCaption("Connected — usage updates automatically")
+                if appState.remoteCostsNeedReconnect {
+                    settingsRow("Reconnect…") { appState.beginSignIn() }
+                }
                 // Nothing is wrong, so nothing offers to fix it. Sign out is here
                 // for the one thing a working login can't do: become a different
                 // account.

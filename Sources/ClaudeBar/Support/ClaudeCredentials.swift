@@ -373,6 +373,7 @@ actor ClaudeTokenProvider {
     private static let refreshSkew: TimeInterval = 5 * 60
 
     private var cached: ClaudeCredentials.Credentials?
+    private var refreshInFlight: Task<ClaudeCredentials.Credentials?, Never>?
 
     /// Adopt credentials just minted by the in-app login so the next poll uses
     /// them without waiting on a Keychain round-trip.
@@ -416,18 +417,31 @@ actor ClaudeTokenProvider {
             return valid.accessToken
         }
 
+        // The actor lets other callers in while a refresh awaits the network.
+        // One that started its own would resend the refresh token the first
+        // just rotated, and the server answers that as if the login were dead.
+        if let inFlight = refreshInFlight {
+            if let refreshed = await inFlight.value {
+                cached = refreshed
+                return refreshed.accessToken
+            }
         // Refresh our OWN item only, never during a 429 cooldown, and never once
         // the server has disowned the refresh token — that one can't recover
         // without a sign-in, and asking again is what triggers the rate limit.
-        if !ClaudeCredentials.isTokenEndpointCoolingDown(),
-           !ClaudeCredentials.isRefreshTokenDead(),
-           let own = candidates
-               .filter({ $0.service == ClaudeCredentials.ownService })
-               .max(by: Self.byExpiry),
-           let refreshToken = own.refreshToken,
-           let refreshed = await ClaudeCredentials.refresh(refreshToken: refreshToken, base: own) {
-            cached = refreshed
-            return refreshed.accessToken
+        } else if !ClaudeCredentials.isTokenEndpointCoolingDown(),
+                  !ClaudeCredentials.isRefreshTokenDead(),
+                  let own = candidates
+                      .filter({ $0.service == ClaudeCredentials.ownService })
+                      .max(by: Self.byExpiry),
+                  let refreshToken = own.refreshToken {
+            let task = Task { await ClaudeCredentials.refresh(refreshToken: refreshToken, base: own) }
+            refreshInFlight = task
+            let refreshed = await task.value
+            refreshInFlight = nil
+            if let refreshed {
+                cached = refreshed
+                return refreshed.accessToken
+            }
         }
 
         // Couldn't renew — fall back to any still-valid token (e.g. the CLI's).
