@@ -8,7 +8,7 @@ enum ClaudeBarApp {
     @MainActor
     static func main() {
         enforceSingleInstance()
-        Log.info("ClaudeBar launched (version 0.1.8)")
+        Log.info("ClaudeBar launched (version 0.1.9)")
         AppState.shared.start()
 
         let app = NSApplication.shared

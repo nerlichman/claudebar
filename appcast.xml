@@ -3,6 +3,15 @@
     <channel>
         <title>ClaudeBar</title>
         <item>
+            <title>0.1.9</title>
+            <pubDate>Mon, 21 Dec 2026 10:44:34 -0300</pubDate>
+            <sparkle:version>10</sparkle:version>
+            <sparkle:shortVersionString>0.1.9</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="https://github.com/nerlichman/claudebar/releases/download/v0.1.9/ClaudeBar-0.1.9.dmg" length="2340274" type="application/octet-stream" sparkle:edSignature="fzPChc0uw5ncXpapeZTKyHVPqAhUv7gg0qham0FKxlH7Q1tS88roOWxt1Kd16ivbkJDyDZYDePhRZMidZpc0Cw=="/>
+        </item>
+        <item>
             <title>0.1.8</title>
             <pubDate>Mon, 23 Nov 2026 19:44:08 -0300</pubDate>
             <sparkle:version>9</sparkle:version>
@@ -19,15 +28,6 @@
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
             <enclosure url="https://github.com/nerlichman/claudebar/releases/download/v0.1.7/ClaudeBar-0.1.7.dmg" length="2289283" type="application/octet-stream" sparkle:edSignature="uB2JoURqnK+dc1+/VctT914pwU9OqsXnR3yYobXwoBBqI5GHwOh2pse3KJZJ5z5bZgHtIbYDi0kgeeEY1h/ZBw=="/>
-        </item>
-        <item>
-            <title>0.1.6</title>
-            <pubDate>Wed, 02 Sep 2026 09:27:38 -0300</pubDate>
-            <sparkle:version>7</sparkle:version>
-            <sparkle:shortVersionString>0.1.6</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/nerlichman/claudebar/releases/download/v0.1.6/ClaudeBar-0.1.6.dmg" length="2264392" type="application/octet-stream" sparkle:edSignature="ZYiQ/4vDEQyo4dCoAIIipVxF5I8BvsoVJZf4Oy5ISGAxXzgJ+/SDV+mVxilCL0f06OoCy+wJ4T/ty1eMfVxPCQ=="/>
         </item>
     </channel>
 </rss>
