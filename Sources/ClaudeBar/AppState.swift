@@ -187,10 +187,14 @@ final class AppState {
     }
 
     func refreshAll() {
-        refreshSessions()
-        refreshUsage()
-        refreshDayStats()
-        refreshWeekStats()
+        // Without this, what Foundation autoreleases here (every parsed JSON
+        // file) lands in the main thread's outermost pool, which never drains.
+        autoreleasepool {
+            refreshSessions()
+            refreshUsage()
+            refreshDayStats()
+            refreshWeekStats()
+        }
     }
 
     // MARK: - In-app OAuth sign-in

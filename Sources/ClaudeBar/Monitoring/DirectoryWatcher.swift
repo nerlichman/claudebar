@@ -16,7 +16,7 @@ final class DirectoryWatcher {
         )
         source.setEventHandler { [weak self] in
             self?.pending?.cancel()
-            let work = DispatchWorkItem(block: handler)
+            let work = DispatchWorkItem { autoreleasepool(invoking: handler) }
             self?.pending = work
             DispatchQueue.main.asyncAfter(deadline: .now() + debounce, execute: work)
         }
