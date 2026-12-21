@@ -95,11 +95,11 @@ final class TranscriptTailParser {
     /// Reads `url` from byte `offset` to EOF in chunks, invoking `onLine` for
     /// every complete newline-terminated line. A partially-written trailing
     /// line is left unconsumed. Returns the new offset (start + bytes up to and
-    /// including the last newline seen). Each chunk's lines are processed inside
-    /// an autorelease pool so the Foundation objects `parseUsageLine` produces
-    /// drain per chunk instead of piling up across a multi-MB file — and the
-    /// file is never loaded whole, only a chunk (plus one straddling line) at a
-    /// time.
+    /// including the last newline seen). Each chunk is read and processed inside
+    /// an autorelease pool: the chunk `FileHandle` returns is autoreleased too,
+    /// so outside one every chunk of a scan stays alive until the scan ends
+    /// (gigabytes for a two-week window). The file is never loaded whole, only a
+    /// chunk (plus one straddling line) at a time.
     static func streamLines(
         of url: URL, from offset: UInt64,
         chunkSize: Int = 256 * 1024, onLine: (Data) -> Void
@@ -110,22 +110,22 @@ final class TranscriptTailParser {
 
         var consumed: UInt64 = 0
         var leftover = Data()
-        while let chunk = (try? handle.read(upToCount: chunkSize)) ?? nil, !chunk.isEmpty {
+        while autoreleasepool(invoking: { () -> Bool in
+            guard let chunk = (try? handle.read(upToCount: chunkSize)) ?? nil, !chunk.isEmpty else { return false }
             var buffer = leftover
             buffer.append(chunk)
             guard let lastNewline = buffer.lastIndex(of: UInt8(ascii: "\n")) else {
                 leftover = buffer
-                continue
+                return true
             }
             let complete = buffer[buffer.startIndex...lastNewline]
-            autoreleasepool {
-                for line in complete.split(separator: UInt8(ascii: "\n")) {
-                    onLine(Data(line))
-                }
+            for line in complete.split(separator: UInt8(ascii: "\n")) {
+                onLine(Data(line))
             }
             consumed += UInt64(complete.count)
             leftover = Data(buffer[buffer.index(after: lastNewline)...])
-        }
+            return true
+        }) {}
         return offset + consumed
     }
 
