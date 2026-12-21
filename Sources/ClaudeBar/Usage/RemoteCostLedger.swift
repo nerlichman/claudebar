@@ -48,11 +48,12 @@ struct RemoteCostLedger: Codable {
         daily = daily.filter { $0.key >= oldestDay }
     }
 
-    /// Machine or project → USD booked on or after `start`.
-    func totals(since start: Date) -> [String: Double] {
+    /// Machine or project → USD booked on or after `start`, and before `end`.
+    func totals(since start: Date, before end: Date = .distantFuture) -> [String: Double] {
         let first = Self.dayKey(start)
+        let last = Self.dayKey(end)
         var result: [String: Double] = [:]
-        for (day, sources) in daily where day >= first {
+        for (day, sources) in daily where day >= first && day < last {
             result.merge(sources, uniquingKeysWith: +)
         }
         return result

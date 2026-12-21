@@ -47,14 +47,14 @@ final class TranscriptStatsCache {
     /// newest wins a collision. Birthtimes never change, so it is never reset.
     private let order = TranscriptLineageIndex()
 
-    /// Total across every candidate file's events dated on/after `cutoff`.
-    /// `files` is the set of transcripts touched within the window; anything
-    /// cached but no longer in that set is dropped so the cache can't grow
-    /// without bound as days roll off the window.
-    func totals(since cutoff: Date, files: Set<URL>) -> DayStats {
+    /// Per-day totals across every candidate file's events dated on/after
+    /// `cutoff`. `files` is the set of transcripts touched within the window;
+    /// anything cached but no longer in that set is dropped so the cache can't
+    /// grow without bound as days roll off the window.
+    func dailyTotals(since cutoff: Date, files: Set<URL>) -> [Date: DayStats] {
         let cutoffDay = calendar.startOfDay(for: cutoff)
         var live: Set<String> = []
-        var total = DayStats.empty
+        var totals: [Date: DayStats] = [:]
         var billed: Set<String> = []
 
         for url in order.newestFirst(files) {
@@ -82,13 +82,13 @@ final class TranscriptStatsCache {
             for (day, requests) in entry.byDay where day >= cutoffDay {
                 for request in requests {
                     if let id = request.id, !billed.insert(id).inserted { continue }
-                    total.merge(request.stats)
+                    totals[day, default: .empty].merge(request.stats)
                 }
             }
         }
 
         entries = entries.filter { live.contains($0.key) }
-        return total
+        return totals
     }
 
     /// Drops every cached bucket; their costs were computed at the old prices.

@@ -19,11 +19,13 @@ final class AppState {
     /// Rolling last-7-days token/cost estimate from local transcripts. Same
     /// source and pricing as `dayStats`, wider window — see refreshWeekStats().
     var weekStats: DayStats = .empty
+    var lastWeekStats: DayStats = .empty
     /// Spend this Mac has no transcripts for (Remote Control on other machines,
     /// project threads in the cloud), machine or project → USD, as reported by
     /// the session API. See refreshRemoteCosts().
     var remoteTodayCosts: [String: Double] = [:]
     var remoteWeekCosts: [String: Double] = [:]
+    var remoteLastWeekCosts: [String: Double] = [:]
     /// The login predates the scope the session API needs.
     var remoteCostsNeedReconnect = false
     /// Today's token/cost totals per sessionId — same date filter as
@@ -612,7 +614,14 @@ final class AppState {
         lastWeekScan = now
 
         let cutoff = weekStart(now)
-        weekStats = weekStatsCache.totals(since: cutoff, files: transcriptsModified(since: cutoff))
+        let previous = lastWeekStart(now)
+        var week = DayStats.empty
+        var lastWeek = DayStats.empty
+        for (day, stats) in weekStatsCache.dailyTotals(since: previous, files: transcriptsModified(since: previous)) {
+            if day >= cutoff { week.merge(stats) } else { lastWeek.merge(stats) }
+        }
+        weekStats = week
+        lastWeekStats = lastWeek
         updateRemoteTotals(now)
         logWeekStats()
     }
@@ -620,12 +629,18 @@ final class AppState {
     private func updateRemoteTotals(_ now: Date) {
         remoteTodayCosts = remoteLedger.totals(since: Calendar.current.startOfDay(for: now))
         remoteWeekCosts = remoteLedger.totals(since: weekStart(now))
+        remoteLastWeekCosts = remoteLedger.totals(since: lastWeekStart(now), before: weekStart(now))
     }
 
     /// Start of the current week, honoring the locale's first weekday
     /// (Mon/Sun) from System Settings; falls back to start of today.
     private func weekStart(_ now: Date) -> Date {
         Calendar.current.dateInterval(of: .weekOfYear, for: now)?.start ?? dayStart
+    }
+
+    private func lastWeekStart(_ now: Date) -> Date {
+        let start = weekStart(now)
+        return Calendar.current.date(byAdding: .weekOfYear, value: -1, to: start) ?? start
     }
 
     @ObservationIgnored private var lastWeekStatsLog = ""

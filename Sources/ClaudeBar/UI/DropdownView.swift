@@ -27,8 +27,9 @@ struct DropdownView: View {
             Divider()
 
             SpendTableView(
-                today: appState.dayStats, week: appState.weekStats,
-                remoteToday: appState.remoteTodayCosts, remoteWeek: appState.remoteWeekCosts
+                today: appState.dayStats, week: appState.weekStats, lastWeek: appState.lastWeekStats,
+                remoteToday: appState.remoteTodayCosts, remoteWeek: appState.remoteWeekCosts,
+                remoteLastWeek: appState.remoteLastWeekCosts
             )
 
             if appState.remoteCostsNeedReconnect {

@@ -6,17 +6,22 @@ import SwiftUI
 struct SpendTableView: View {
     let today: DayStats
     let week: DayStats
+    let lastWeek: DayStats
     let remoteToday: [String: Double]
     let remoteWeek: [String: Double]
+    let remoteLastWeek: [String: Double]
     @State private var showTokens = false
+    @State private var showLastWeek = false
 
     private var hasRemote: Bool { Self.sum(remoteWeek) > 0 }
+    private var hasLastWeek: Bool { lastWeek.messageCount > 0 || Self.sum(remoteLastWeek) > 0 }
 
     var body: some View {
-        if week.messageCount > 0 || hasRemote {
+        if week.messageCount > 0 || hasRemote || hasLastWeek {
             VStack(alignment: .leading, spacing: 8) {
                 table
-                if week.messageCount > 0 { tokenDetails }
+                tokenDetails
+                if hasLastWeek { lastWeekDetails }
             }
         }
     }
@@ -65,27 +70,57 @@ struct SpendTableView: View {
     /// folded away like the dormant sessions list.
     private var tokenDetails: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.15)) { showTokens.toggle() }
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.semibold))
-                        .rotationEffect(showTokens ? .degrees(90) : .zero)
-                    Text("Token details")
-                        .font(.caption)
-                    Spacer()
-                }
-                .foregroundStyle(.secondary)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
+            disclosure("Token details", isOpen: $showTokens)
             if showTokens {
                 tokenLine("Today", today)
                 tokenLine("This week", week)
             }
         }
+    }
+
+    private var lastWeekDetails: some View {
+        let remote = Self.sum(remoteLastWeek)
+        return VStack(alignment: .leading, spacing: 4) {
+            disclosure("Last week", isOpen: $showLastWeek)
+            if showLastWeek {
+                Group {
+                    lastWeekRow("This Mac", dollars(lastWeek.costUSD, approximate: lastWeek.costIsApproximate))
+                        .help(breakdown(lastWeek))
+                    if remote > 0 {
+                        lastWeekRow("Remote and cloud", remoteCell(remoteLastWeek))
+                        lastWeekRow("Total", dollars(lastWeek.costUSD + remote, approximate: lastWeek.costIsApproximate))
+                            .fontWeight(.semibold)
+                    }
+                }
+                .font(.caption)
+            }
+        }
+    }
+
+    private func lastWeekRow(_ title: String, _ amount: some View) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            amount
+        }
+    }
+
+    private func disclosure(_ title: String, isOpen: Binding<Bool>) -> some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.15)) { isOpen.wrappedValue.toggle() }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .rotationEffect(isOpen.wrappedValue ? .degrees(90) : .zero)
+                Text(title)
+                    .font(.caption)
+                Spacer()
+            }
+            .foregroundStyle(.secondary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func tokenLine(_ title: String, _ stats: DayStats) -> some View {
